@@ -411,18 +411,22 @@ public sealed record StoredProvider
 
 public sealed record StoredVariable(string Value, bool Secret);
 
-/// <summary>Persisted AI assistant configuration. All fields optional — absence means the
-/// provider auto-detects the CLI on PATH and uses its default model.</summary>
+/// <summary>Persisted AI assistant configuration — the <c>ai</c> block of
+/// <c>&lt;SystemDir&gt;/system.json</c>. All fields optional — absence means the provider
+/// auto-detects the CLI on PATH and uses its default model.</summary>
 public sealed record StoredAiSettings
 {
-    /// <summary><c>copilot</c> or <c>claude-code</c>.</summary>
+    /// <summary><c>copilot</c>, <c>claude-code</c> or <c>codex</c>.</summary>
     public string? Provider { get; init; }
-    /// <summary>Default model id (e.g. <c>claude-sonnet-4.5</c>, <c>sonnet</c>).</summary>
+    /// <summary>Default model id (e.g. <c>sonnet</c>, <c>gpt-6-sol</c>). <c>null</c> lets the CLI
+    /// pick its own default.</summary>
     public string? Model { get; init; }
     /// <summary>Explicit path to the <c>copilot</c> binary, overriding auto-detection.</summary>
     public string? CopilotCliPath { get; init; }
     /// <summary>Explicit path to the <c>claude</c> binary, overriding auto-detection.</summary>
     public string? ClaudeCliPath { get; init; }
+    /// <summary>Explicit path to the <c>codex</c> binary, overriding auto-detection.</summary>
+    public string? CodexCliPath { get; init; }
 }
 
 [JsonSerializable(typeof(SystemSettingsFile))]

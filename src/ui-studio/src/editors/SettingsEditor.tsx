@@ -2,16 +2,18 @@ import {
   ActionIcon, Alert, Anchor, Badge, Box, Button, Code, Collapse, Divider, Group, Loader, ScrollArea, Select, Stack,
   Table, Tabs, Text, TextInput, Tooltip, UnstyledButton,
 } from '@mantine/core'
+import { useDebouncedValue } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import * as monaco from 'monaco-editor'
 import {
-  IconAlertCircle, IconCheck, IconChevronDown, IconChevronRight, IconCode, IconDeviceFloppy, IconEye, IconEyeOff,
-  IconKey, IconPlus, IconRefresh, IconSearch, IconServer, IconSparkles, IconTrash, IconVariable, IconX,
+  IconAlertCircle, IconAlertTriangle, IconCheck, IconChevronDown, IconChevronRight, IconCode, IconDeviceFloppy,
+  IconEye, IconEyeOff, IconKey, IconPlus, IconRefresh, IconSearch, IconServer, IconSparkles, IconTrash, IconVariable,
+  IconX,
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import type {
-  AiConfig, AiModelOption, AiProviderName, ProviderTypeDescriptor, SaveAiConfig, SaveSystemSettings,
+  AiConfig, AiModels, AiProviderName, ProviderTypeDescriptor, SaveAiConfig, SaveSystemSettings,
   SystemProvider, SystemSettings, SystemVariable,
 } from '../api/types'
 import { MonacoEditor } from './MonacoEditor'
@@ -776,30 +778,40 @@ function shortenHome(p: string): string {
 
 // ----------- AI assistant tab ---------------------------------------------------------
 
-const AI_PROVIDERS: { value: AiProviderName; label: string; docs: string; install: string }[] = [
-  { value: 'copilot', label: 'GitHub Copilot CLI', docs: 'https://docs.github.com/copilot/github-copilot-cli', install: 'copilot' },
-  { value: 'claude-code', label: 'Claude Code', docs: 'https://claude.com/claude-code', install: 'claude' },
+const AI_PROVIDERS: { value: AiProviderName; label: string; docs: string; install: string; placeholder: string }[] = [
+  { value: 'copilot', label: 'GitHub Copilot CLI', docs: 'https://docs.github.com/copilot/github-copilot-cli', install: 'copilot', placeholder: '/opt/homebrew/bin/copilot' },
+  { value: 'claude-code', label: 'Claude Code', docs: 'https://claude.com/claude-code', install: 'claude', placeholder: '~/.claude/local/claude' },
+  { value: 'codex', label: 'OpenAI Codex CLI', docs: 'https://developers.openai.com/codex/cli', install: 'codex', placeholder: '~/.npm-global/bin/codex' },
 ]
+
+/** One binary override per provider, kept side by side so switching providers doesn't lose
+ *  the path typed for the other one — they are all persisted together. */
+type CliPaths = Record<AiProviderName, string>
+
+function pathsOf(c: AiConfig | null): CliPaths {
+  return { copilot: c?.copilotCliPath ?? '', 'claude-code': c?.claudeCliPath ?? '', codex: c?.codexCliPath ?? '' }
+}
 
 /**
  * Self-contained AI config panel. Unlike the providers/variables tabs (which share the
  * page-level Save button), this manages its own load + save against `/api/ai/*` so the AI
- * settings persist independently of the variable-provider settings.
+ * settings persist independently of the variable-provider settings. Everything here lands in
+ * the `ai` block of `system.json`; the footer says where that file is.
  */
 function AiSettingsTab() {
   const [config, setConfig] = useState<AiConfig | null>(null)
   const [provider, setProvider] = useState<AiProviderName>('copilot')
   const [model, setModel] = useState<string | null>(null)
-  const [copilotPath, setCopilotPath] = useState('')
-  const [claudePath, setClaudePath] = useState('')
-  const [models, setModels] = useState<AiModelOption[]>([])
+  const [paths, setPaths] = useState<CliPaths>(pathsOf(null))
+  const [catalog, setCatalog] = useState<AiModels | null>(null)
+  const [modelsLoading, setModelsLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [detecting, setDetecting] = useState(false)
   const [testing, setTesting] = useState(false)
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Which provider the current `models` belong to — null until the first fetch, so opening
+  // Which provider the current catalog belongs to — null until the first fetch, so opening
   // the panel doesn't clear a saved model the way an actual provider switch does.
   const fetchedFor = useRef<AiProviderName | null>(null)
 
@@ -810,13 +822,19 @@ function AiSettingsTab() {
       setConfig(c)
       setProvider(c.provider ?? 'copilot')
       setModel(c.model)
-      setCopilotPath(c.copilotCliPath ?? '')
-      setClaudePath(c.claudeCliPath ?? '')
+      setPaths(pathsOf(c))
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e))
     } finally { setLoading(false) }
   }
   useEffect(() => { void load() }, [])
+
+  const meta = AI_PROVIDERS.find((p) => p.value === provider)!
+  const pathValue = paths[provider]
+  const setPathValue = (v: string) => setPaths((cur) => ({ ...cur, [provider]: v }))
+  // The catalog follows the path field too — once Detect (or the user) fills in a binary the
+  // list should appear without a save — but debounced, since every fetch may spawn the CLI.
+  const [debouncedPath] = useDebouncedValue(pathValue.trim(), 400)
 
   // Each provider exposes its own catalog, so the list has to follow the *draft* provider —
   // not the persisted one — or flipping to Claude Code would keep listing Copilot's GPT models.
@@ -825,27 +843,30 @@ function AiSettingsTab() {
     const switched = fetchedFor.current !== null && fetchedFor.current !== provider
     fetchedFor.current = provider
     let cancelled = false
+    setModelsLoading(true)
     void (async () => {
       try {
-        const r = await api.aiModels({ provider, copilotCliPath: copilotPath.trim(), claudeCliPath: claudePath.trim() })
+        const r = await api.aiModels({ provider, cliPath: debouncedPath || null })
         if (cancelled) return
-        setModels(r.models)
+        setCatalog(r)
         // Drop a pick the new provider can't serve (Copilot's "auto" has no Claude Code
         // equivalent), but keep ids both share, e.g. claude-sonnet-5.
         if (switched) setModel((m) => (m && r.models.some((x) => x.id === m) ? m : null))
       } catch {
-        if (!cancelled) setModels([])
+        if (!cancelled) setCatalog(null)
+      } finally {
+        if (!cancelled) setModelsLoading(false)
       }
     })()
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provider, loading])
+  }, [provider, debouncedPath, loading])
 
   const draft = (): SaveAiConfig => ({
     provider,
     model: model?.trim() || null,
-    copilotCliPath: copilotPath.trim() || null,
-    claudeCliPath: claudePath.trim() || null,
+    copilotCliPath: paths.copilot.trim() || null,
+    claudeCliPath: paths['claude-code'].trim() || null,
+    codexCliPath: paths.codex.trim() || null,
   })
 
   const dirty = useMemo(() => {
@@ -855,20 +876,15 @@ function AiSettingsTab() {
       model: config.model,
       copilotCliPath: config.copilotCliPath,
       claudeCliPath: config.claudeCliPath,
+      codexCliPath: config.codexCliPath,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, provider, model, copilotPath, claudePath])
-
-  const pathValue = provider === 'copilot' ? copilotPath : claudePath
-  const setPathValue = provider === 'copilot' ? setCopilotPath : setClaudePath
-  const meta = AI_PROVIDERS.find((p) => p.value === provider)!
+  }, [config, provider, model, paths])
 
   async function detect() {
     setDetecting(true); setTestMsg(null); setError(null)
     try {
-      const r = provider === 'copilot'
-        ? await api.detectCopilotCli(pathValue.trim() || null)
-        : await api.detectClaudeCli(pathValue.trim() || null)
+      const r = await api.detectAiCli(provider, pathValue.trim() || null)
       if (r.ok && r.path) {
         setPathValue(r.path)
         setTestMsg({ ok: true, text: `Found ${r.version ?? 'CLI'} at ${r.path}` })
@@ -886,7 +902,8 @@ function AiSettingsTab() {
       const r = await api.testAiConfig(draft())
       if (r.ok) {
         const ver = r.diagnostics?.cliVersion ? ` — ${r.diagnostics.cliVersion}` : ''
-        setTestMsg({ ok: true, text: `Connected${ver}. ${r.modelCount} model(s) available.` })
+        const source = r.diagnostics?.modelSource === 'live' ? 'reported by the CLI' : 'from the built-in list'
+        setTestMsg({ ok: true, text: `Connected${ver}. ${r.modelCount} model(s) ${source}.` })
       } else {
         setTestMsg({ ok: false, text: r.error ?? 'Test failed.' })
       }
@@ -901,13 +918,6 @@ function AiSettingsTab() {
       const saved = await api.saveAiConfig(draft())
       setConfig(saved)
       notifications.show({ color: 'teal', title: 'Saved', message: 'AI settings updated.' })
-      try {
-        setModels((await api.aiModels({
-          provider: saved.provider ?? provider,
-          copilotCliPath: saved.copilotCliPath,
-          claudeCliPath: saved.claudeCliPath,
-        })).models)
-      } catch { /* best-effort */ }
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : String(e)
       setError(msg)
@@ -924,15 +934,30 @@ function AiSettingsTab() {
     )
   }
 
+  const models = catalog?.models ?? []
+  const byId = new Map(models.map((m) => [m.id, m]))
   const modelData = models.map((m) => ({ value: m.id, label: m.name ?? m.id }))
+  // A saved id the current list doesn't carry (typed under an older build, or the list is a
+  // fallback) still has to render, or the field would look empty while the value is set.
+  if (model && !byId.has(model)) modelData.unshift({ value: model, label: model })
+  const cliDefault = models.find((m) => m.isDefault)
+
+  const sourceLine = (() => {
+    if (modelsLoading) return { warn: false, text: `Asking ${meta.label} for its models…` }
+    if (!catalog) return { warn: true, text: 'Could not load the model list.' }
+    if (catalog.source === 'live') return { warn: false, text: `${models.length} models reported by ${meta.label} on this machine.` }
+    if (models.length === 0) return { warn: true, text: catalog.sourceDetail ?? 'No models available.' }
+    return { warn: true, text: `Built-in list — ${meta.label} could not be asked${catalog.sourceDetail ? `: ${catalog.sourceDetail}` : '.'}` }
+  })()
 
   return (
     <Stack gap="md" maw={640}>
       <Box>
         <Text fw={600} size="sm">Request assistant</Text>
         <Text c="dimmed" size="xs">
-          Tap drives a local AI CLI you already have installed — no API keys stored. Pick a
-          provider, point Tap at the binary if it isn't auto-detected, then test the connection.
+          Tap drives a local AI CLI you already have installed — GitHub Copilot CLI, Claude Code or
+          OpenAI Codex — under its existing sign-in, so no API key is stored here. Pick a provider,
+          point Tap at the binary if it isn't auto-detected, then test the connection.
         </Text>
       </Box>
 
@@ -946,34 +971,60 @@ function AiSettingsTab() {
         allowDeselect={false}
       />
 
-      <Box>
-        <TextInput
-          label={`${meta.label} path`}
-          description={`Leave blank to auto-detect the "${meta.install}" binary on PATH and common install locations.`}
-          placeholder={provider === 'copilot' ? '/opt/homebrew/bin/copilot' : '~/.claude/local/claude'}
-          value={pathValue}
-          onChange={(e) => setPathValue(e.currentTarget.value)}
-          styles={{ input: { fontFamily: 'var(--mono)' } }}
-          rightSectionWidth={96}
-          rightSection={
-            <Button size="compact-xs" variant="light" leftSection={<IconSearch size={12} />} onClick={() => void detect()} loading={detecting}>
-              Detect
-            </Button>
-          }
-        />
-      </Box>
-
-      <Select
-        label="Default model"
-        description="Used when a request doesn't pick a specific model."
-        placeholder={config?.model ? undefined : 'Provider default'}
-        data={modelData}
-        value={model}
-        onChange={setModel}
-        searchable
-        clearable
-        nothingFoundMessage="Type a model id"
+      <TextInput
+        label={`${meta.label} path`}
+        description={`Leave blank to auto-detect the "${meta.install}" binary on PATH and common install locations.`}
+        placeholder={meta.placeholder}
+        value={pathValue}
+        onChange={(e) => setPathValue(e.currentTarget.value)}
+        styles={{ input: { fontFamily: 'var(--mono)' } }}
+        rightSectionWidth={96}
+        rightSection={
+          <Button size="compact-xs" variant="light" leftSection={<IconSearch size={12} />} onClick={() => void detect()} loading={detecting}>
+            Detect
+          </Button>
+        }
       />
+
+      <Box>
+        <Select
+          label="Default model"
+          description="Used when a request doesn't pick a specific model. Leave empty to let the CLI choose."
+          placeholder={cliDefault ? `Provider default (${cliDefault.name ?? cliDefault.id})` : 'Provider default'}
+          data={modelData}
+          value={model}
+          onChange={setModel}
+          searchable
+          clearable
+          nothingFoundMessage={modelsLoading ? 'Loading…' : 'No matching model'}
+          renderOption={({ option, checked }) => {
+            const m = byId.get(option.value)
+            return (
+              <Group gap="xs" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
+                <Box style={{ flex: 1, minWidth: 0 }}>
+                  <Group gap={6} wrap="nowrap">
+                    <Text size="sm">{option.label}</Text>
+                    {m && m.name && m.name !== m.id && (
+                      <Text size="xs" c="dimmed" style={{ fontFamily: 'var(--mono)' }}>{m.id}</Text>
+                    )}
+                    {m?.isDefault && <Badge size="xs" variant="light" color="gray">default</Badge>}
+                  </Group>
+                  {m?.description && <Text size="xs" c="dimmed" lineClamp={1}>{m.description}</Text>}
+                </Box>
+                {checked && <IconCheck size={14} />}
+              </Group>
+            )
+          }}
+        />
+        <Group gap={6} mt={6} wrap="nowrap" align="flex-start">
+          {modelsLoading
+            ? <Loader size={12} mt={2} />
+            : sourceLine.warn
+              ? <IconAlertTriangle size={12} style={{ flexShrink: 0, marginTop: 2, color: 'var(--mantine-color-yellow-7)' }} />
+              : <IconCheck size={12} style={{ flexShrink: 0, marginTop: 2, color: 'var(--mantine-color-teal-6)' }} />}
+          <Text size="xs" c="dimmed">{sourceLine.text}</Text>
+        </Group>
+      </Box>
 
       {testMsg && (
         <Alert
@@ -1001,23 +1052,30 @@ function AiSettingsTab() {
         </Group>
       </Group>
 
-      {config?.persisted && (
-        <Group gap="xs">
-          <Badge variant="light" color="gray" size="sm">Saved</Badge>
-          <Anchor
-            component="button"
-            type="button"
-            size="xs"
-            c="red"
-            onClick={async () => {
-              try { await api.clearAiConfig(); await load(); notifications.show({ color: 'gray', message: 'AI settings cleared.' }) }
-              catch (e) { setError(e instanceof ApiError ? e.message : String(e)) }
-            }}
-          >
-            Reset to defaults
-          </Anchor>
-        </Group>
-      )}
+      <Group gap="md" justify="space-between" align="flex-start" wrap="nowrap">
+        <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }}>
+          Stored as the <Code fz="xs">ai</Code> block of{' '}
+          <Code fz="xs">{config ? shortenHome(config.path) : 'system.json'}</Code>
+          {config?.persisted ? '' : ' once saved'} — provider, default model and CLI paths only.
+        </Text>
+        {config?.persisted && (
+          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+            <Badge variant="light" color="gray" size="sm">Saved</Badge>
+            <Anchor
+              component="button"
+              type="button"
+              size="xs"
+              c="red"
+              onClick={async () => {
+                try { await api.clearAiConfig(); await load(); notifications.show({ color: 'gray', message: 'AI settings cleared.' }) }
+                catch (e) { setError(e instanceof ApiError ? e.message : String(e)) }
+              }}
+            >
+              Reset to defaults
+            </Anchor>
+          </Group>
+        )}
+      </Group>
     </Stack>
   )
 }

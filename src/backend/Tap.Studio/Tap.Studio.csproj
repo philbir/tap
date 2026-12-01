@@ -31,6 +31,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The AI providers' CLI output parsers are internal; the tests feed them recorded output. -->
+    <InternalsVisibleTo Include="Tap.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="LibGit2Sharp" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <PackageReference Include="Microsoft.OpenApi" />

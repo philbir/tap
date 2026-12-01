@@ -783,10 +783,22 @@ let it propose changes.
 
 ![The AI assistant proposing a request edit](../assets/screenshots/studio-assistant.png)
 
-- **Providers:** GitHub Copilot CLI (`copilot`) or Claude Code (`claude`). Studio spawns your
-  installed binary per request rather than bundling an SDK, so there is no extra native
-  dependency and your existing CLI authentication is reused as-is. Pick the provider and the
-  model in Settings; `/api/ai/status` reports what was detected and what still needs setup.
+- **Providers:** GitHub Copilot CLI (`copilot`), Claude Code (`claude`) or OpenAI Codex
+  (`codex`). Studio spawns your installed binary per request rather than bundling an SDK, so
+  there is no extra native dependency and your existing CLI authentication is reused as-is.
+  Pick the provider and the model in Settings → **AI assistant**; `/api/ai/status` reports what
+  was detected and what still needs setup.
+- **The model list comes from the CLI.** The picker shows what your installed CLI reports for
+  your account — Copilot over its ACP handshake, Claude Code over its stream-json control
+  channel, Codex through `codex app-server` — so it tracks new and retired models without a
+  Studio update. Nothing is billed for the lookup, and the result is cached for ten minutes.
+  When the CLI can't be asked (missing, signed out, too old), a built-in list stands in and
+  Settings says so under the picker. Leave the model empty to let the CLI pick its own default;
+  Settings names that default in the placeholder.
+- **Where it lives:** the `ai` block of `system.json` in the state folder (`~/.tap`, or
+  `TAP_SYSTEM_DIR`) — provider, default model, and any explicit CLI paths. No credentials.
+  `TAP_COPILOT_CLI`, `TAP_CLAUDE_CLI` and `TAP_CODEX_CLI` point at a binary without touching
+  the file; a path saved in Settings wins over them.
 - **It sees your workspace, not just your prompt.** The system prompt carries the current
   request spec, the owning collection (base URL, default auth, shared headers), the
   available auth profiles, the environment names, and the variable catalog with scopes and
@@ -923,6 +935,7 @@ Full build, signing, and release details: [src/desktop/README.md](../src/desktop
 | `Studio:StatePath` | State database path. Default `<system dir>/state.db`. |
 | `Studio:VariableProviders:[]` | System-level variable providers, same shape as workspace ones (`name`, `type`, `mode`, `settings`). |
 | `TAP_SYSTEM_DIR` | Overrides the state folder (default `~/.tap`) — holds `state.db`, `workspaces.json`, `system.json`, and `auth-tokens.json`. |
+| `TAP_COPILOT_CLI` / `TAP_CLAUDE_CLI` / `TAP_CODEX_CLI` | Full path to the AI provider's binary when auto-detection can't find it. A path saved in Settings → AI assistant takes precedence. |
 | `TAP_VARS_ALLOWED` | Comma-separated globs of environment variable names the `env` provider may expose in cleartext. |
 | `TAP_SECRETS_ALLOWED` | Comma-separated globs of environment variable names the `env` provider may resolve while keeping them masked. |
 | `TAP_STUDIO_DESKTOP` | Set by the desktop shell; switches the OAuth callback to `tap-studio://callback`. |

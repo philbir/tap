@@ -9,18 +9,19 @@ namespace Tap.Studio.Ai;
 /// real <c>--system-prompt</c>; the user prompt is piped on stdin. Output comes back as a
 /// single JSON object (<c>--output-format json</c>) carrying <c>result</c> + <c>modelUsage</c>.
 /// Tools are disabled (<c>--allowed-tools ""</c>) and session persistence is off so each call
-/// is a clean one-shot.
+/// is a clean one-shot. The model catalog comes from the CLI too — see
+/// <see cref="ClaudeCodeControl"/>.
 /// </summary>
 public sealed class ClaudeCodeProvider : IAiProvider
 {
     public const string ProviderName = "claude-code";
     private const string EnvOverride = "TAP_CLAUDE_CLI";
 
-    /// <summary>The Claude Code CLI has no model-listing command (unlike Copilot, which we
-    /// probe over ACP — see <see cref="CopilotAcp"/>), so this list is maintained by hand.
-    /// The aliases come first and are the safe picks: they always resolve to the current
-    /// generation, so they don't rot when a pinned id is retired.</summary>
-    private static readonly IReadOnlyList<AiModelOption> BuiltInModels = new[]
+    /// <summary>Last-resort catalog, used only when the live probe (<see cref="ClaudeCodeControl"/>)
+    /// can't run — CLI missing, too old for stream-json control requests, or not answering. The
+    /// aliases come first and are the safe picks: they always resolve to the current generation,
+    /// so they don't rot when a pinned id is retired.</summary>
+    private static readonly IReadOnlyList<AiModelOption> FallbackModels = new[]
     {
         new AiModelOption("sonnet", "Claude Sonnet (latest)"),
         new AiModelOption("opus", "Claude Opus (latest)"),
@@ -31,6 +32,8 @@ public sealed class ClaudeCodeProvider : IAiProvider
         new AiModelOption("claude-fable-5", "Claude Fable 5"),
         new AiModelOption("claude-haiku-4-5", "Claude Haiku 4.5"),
     };
+
+    private static readonly ModelCatalogCache s_models = new();
 
     private readonly LocatedCli _cli;
     private readonly bool _authFound;
@@ -102,8 +105,19 @@ public sealed class ClaudeCodeProvider : IAiProvider
         };
     }
 
-    public Task<IReadOnlyList<AiModelOption>> ListModelsAsync(CancellationToken ct)
-        => Task.FromResult(BuiltInModels);
+    /// <summary>Live catalog from the CLI itself — the same list its <c>/model</c> picker shows,
+    /// resolved against the signed-in account — cached briefly because the probe costs a process
+    /// spawn. Any failure degrades to <see cref="FallbackModels"/>, flagged as such, rather than
+    /// showing an empty dropdown.</summary>
+    public Task<AiModelCatalog> ListModelsAsync(CancellationToken ct)
+    {
+        if (!_cli.Found) return Task.FromResult(AiModelCatalog.Fallback(FallbackModels, SetupHint));
+        return s_models.GetAsync(
+            _cli.Command,
+            token => ClaudeCodeControl.ProbeAsync(_cli.Command, TimeSpan.FromSeconds(30), token),
+            FallbackModels,
+            ct);
+    }
 
     public async Task<AiChatResult> ChatAsync(AiChatInput input, CancellationToken ct)
     {

@@ -9,9 +9,11 @@ namespace Tap.Studio.Endpoints;
 
 /// <summary>
 /// <c>/api/ai/*</c> — AI assistant surface. Detects/configures a local AI CLI (GitHub Copilot
-/// CLI or Claude Code), and runs the request-crafting assist call. The assistant never writes
-/// files: <c>/assist</c> returns a proposed <see cref="RequestSpecDto"/> the UI previews and
-/// applies into the editor, where the user's normal Save flow persists it.
+/// CLI, Claude Code or OpenAI Codex), and runs the request-crafting assist call. The assistant
+/// never writes files: <c>/assist</c> returns a proposed <see cref="RequestSpecDto"/> the UI
+/// previews and applies into the editor, where the user's normal Save flow persists it. The
+/// configuration itself is the <c>ai</c> block of <c>system.json</c> (see
+/// <see cref="SystemSettingsStore"/>).
 /// </summary>
 public static class AiEndpoints
 {
@@ -25,28 +27,20 @@ public static class AiEndpoints
             return Results.Ok(new AiStatusDto(p.Name, p.Configured, p.Model, p.SetupHint));
         });
 
-        g.MapGet("/config", (SystemSettingsStore store) =>
-        {
-            var ai = store.GetAiSettings();
-            return Results.Ok(new AiConfigDto(
-                ai?.Provider, ai?.Model, ai?.CopilotCliPath, ai?.ClaudeCliPath, ai is not null));
-        });
+        g.MapGet("/config", (SystemSettingsStore store) => Results.Ok(ConfigOf(store)));
 
         g.MapPut("/config", (SaveAiConfigDto body, SystemSettingsStore store, AiProviderFactory factory) =>
         {
-            var provider = string.Equals(body.Provider, ClaudeCodeProvider.ProviderName, StringComparison.OrdinalIgnoreCase)
-                ? ClaudeCodeProvider.ProviderName
-                : CopilotCliProvider.ProviderName;
             store.SetAiSettings(new StoredAiSettings
             {
-                Provider = provider,
+                Provider = AiProviderFactory.NormalizeProviderName(body.Provider),
                 Model = Trim(body.Model),
                 CopilotCliPath = Trim(body.CopilotCliPath),
                 ClaudeCliPath = Trim(body.ClaudeCliPath),
+                CodexCliPath = Trim(body.CodexCliPath),
             });
             factory.Invalidate();
-            var ai = store.GetAiSettings();
-            return Results.Ok(new AiConfigDto(ai?.Provider, ai?.Model, ai?.CopilotCliPath, ai?.ClaudeCliPath, ai is not null));
+            return Results.Ok(ConfigOf(store));
         });
 
         g.MapDelete("/config", (SystemSettingsStore store, AiProviderFactory factory) =>
@@ -68,19 +62,34 @@ public static class AiEndpoints
             return Results.Ok(new AiCliDetectResponseDto(d.Ok, d.Path, d.Source.ToWire(), d.Version, d.Error));
         });
 
+        g.MapPost("/codex-cli/detect", async (AiCliDetectRequestDto body, CancellationToken ct) =>
+        {
+            var d = await CodexCliProvider.DetectAsync(body.Path, ct).ConfigureAwait(false);
+            return Results.Ok(new AiCliDetectResponseDto(d.Ok, d.Path, d.Source.ToWire(), d.Version, d.Error));
+        });
+
         // Validate draft settings without persisting — builds a one-off provider and probes it.
         g.MapPost("/test", async (SaveAiConfigDto body, CancellationToken ct) =>
         {
-            var provider = AiProviderFactory.FromConfig(body.Provider, body.Model, body.CopilotCliPath, body.ClaudeCliPath);
+            var provider = AiProviderFactory.FromConfig(new StoredAiSettings
+            {
+                Provider = body.Provider,
+                Model = Trim(body.Model),
+                CopilotCliPath = Trim(body.CopilotCliPath),
+                ClaudeCliPath = Trim(body.ClaudeCliPath),
+                CodexCliPath = Trim(body.CodexCliPath),
+            });
             if (!provider.Configured)
                 return Results.Ok(new AiTestResponseDto(false, provider.Name, 0, [], null, provider.SetupHint));
             try
             {
-                var diagnostics = await provider.ValidateAsync(ct).ConfigureAwait(false);
-                var models = await provider.ListModelsAsync(ct).ConfigureAwait(false);
+                var diagnostics = new Dictionary<string, string?>(await provider.ValidateAsync(ct).ConfigureAwait(false));
+                var catalog = await provider.ListModelsAsync(ct).ConfigureAwait(false);
+                diagnostics["modelSource"] = SourceToWire(catalog.Source);
+                if (catalog.Detail is not null) diagnostics["modelSourceDetail"] = catalog.Detail;
                 return Results.Ok(new AiTestResponseDto(
-                    true, provider.Name, models.Count,
-                    models.Take(5).Select(m => m.Id).ToArray(), diagnostics, null));
+                    true, provider.Name, catalog.Models.Count,
+                    catalog.Models.Take(5).Select(m => m.Id).ToArray(), diagnostics, null));
             }
             catch (Exception e)
             {
@@ -93,7 +102,7 @@ public static class AiEndpoints
         // another provider's models before saving; without it the list would keep showing the
         // persisted provider's models after the user flips the dropdown.
         g.MapGet("/models", async (
-            string? provider, string? copilotCliPath, string? claudeCliPath,
+            string? provider, string? copilotCliPath, string? claudeCliPath, string? codexCliPath,
             AiProviderFactory factory, SystemSettingsStore store, CancellationToken ct) =>
         {
             IAiProvider p;
@@ -104,25 +113,26 @@ public static class AiEndpoints
             else
             {
                 var stored = store.GetAiSettings();
-                p = AiProviderFactory.FromConfig(
-                    provider,
-                    model: null,
-                    Trim(copilotCliPath) ?? stored?.CopilotCliPath,
-                    Trim(claudeCliPath) ?? stored?.ClaudeCliPath);
+                p = AiProviderFactory.FromConfig(new StoredAiSettings
+                {
+                    Provider = provider,
+                    Model = null,
+                    CopilotCliPath = Trim(copilotCliPath) ?? stored?.CopilotCliPath,
+                    ClaudeCliPath = Trim(claudeCliPath) ?? stored?.ClaudeCliPath,
+                    CodexCliPath = Trim(codexCliPath) ?? stored?.CodexCliPath,
+                });
             }
 
+            // Unconfigured means the CLI or its sign-in is missing: an empty list plus the setup
+            // hint tells the truth, where the fallback catalog would suggest things are fine.
             if (!p.Configured)
-                return Results.Ok(new AiModelsResponseDto(p.Name, p.Model, [], null));
-            try
-            {
-                var models = await p.ListModelsAsync(ct).ConfigureAwait(false);
-                return Results.Ok(new AiModelsResponseDto(
-                    p.Name, p.Model, models.Select(m => new AiModelDto(m.Id, m.Name)).ToArray(), null));
-            }
-            catch (Exception e)
-            {
-                return Results.Ok(new AiModelsResponseDto(p.Name, p.Model, [], e.Message));
-            }
+                return Results.Ok(new AiModelsResponseDto(p.Name, p.Model, [], SourceToWire(AiModelSource.Fallback), p.SetupHint));
+
+            var catalog = await p.ListModelsAsync(ct).ConfigureAwait(false);
+            return Results.Ok(new AiModelsResponseDto(
+                p.Name, p.Model,
+                catalog.Models.Select(m => new AiModelDto(m.Id, m.Name, m.Description, m.IsDefault)).ToArray(),
+                SourceToWire(catalog.Source), catalog.Detail));
         });
 
         // Proposes values for the variables an OpenAPI import will generate. Strictly optional:
@@ -364,6 +374,17 @@ public static class AiEndpoints
         "workspace" => 3,
         _ => 5,
     };
+
+    private static AiConfigDto ConfigOf(SystemSettingsStore store)
+    {
+        var ai = store.GetAiSettings();
+        return new AiConfigDto(
+            ai?.Provider, ai?.Model, ai?.CopilotCliPath, ai?.ClaudeCliPath, ai?.CodexCliPath,
+            ai is not null, Path.Combine(store.SystemDir, "system.json"));
+    }
+
+    private static string SourceToWire(AiModelSource source)
+        => source == AiModelSource.Live ? "live" : "fallback";
 
     private static string? Trim(string? value)
     {

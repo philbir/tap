@@ -87,6 +87,7 @@ import type {
   WorkspaceSpec,
   AiStatus,
   AiConfig,
+  AiProviderName,
   SaveAiConfig,
   AiCliDetect,
   AiTestResult,
@@ -168,6 +169,19 @@ export class ApiError extends Error {
 }
 
 const encodePath = (p: string) => p.split('/').map(encodeURIComponent).join('/')
+
+/** Per-provider detect endpoint and models-query parameter; the server keeps these apart
+ *  because each CLI is located and validated by its own provider. */
+const AI_CLI_ROUTE: Record<AiProviderName, string> = {
+  copilot: 'copilot-cli',
+  'claude-code': 'claude-cli',
+  codex: 'codex-cli',
+}
+const AI_CLI_PATH_PARAM: Record<AiProviderName, string> = {
+  copilot: 'copilotCliPath',
+  'claude-code': 'claudeCliPath',
+  codex: 'codexCliPath',
+}
 
 export const api = {
   // Workspace
@@ -693,19 +707,20 @@ export const api = {
   saveAiConfig: (body: SaveAiConfig) => putJson<AiConfig>('/api/ai/config', body),
   /** Clear AI config, reverting to auto-detected defaults. */
   clearAiConfig: () => del('/api/ai/config'),
-  /** Probe for the Copilot CLI (optionally at an explicit path). */
-  detectCopilotCli: (path: string | null) => post<AiCliDetect>('/api/ai/copilot-cli/detect', { path }),
-  /** Probe for the Claude Code CLI (optionally at an explicit path). */
-  detectClaudeCli: (path: string | null) => post<AiCliDetect>('/api/ai/claude-cli/detect', { path }),
+  /** Probe a provider's CLI binary — the auto-detected one, or `path` when set. */
+  detectAiCli: (provider: AiProviderName, path: string | null) =>
+    post<AiCliDetect>(`/api/ai/${AI_CLI_ROUTE[provider]}/detect`, { path }),
   /** Validate draft AI settings without persisting them. */
   testAiConfig: (body: SaveAiConfig) => post<AiTestResult>('/api/ai/test', body),
   /** List models exposed by a provider. Pass draft settings to preview a provider the user
-   *  has selected but not saved yet; omit them to use the persisted config. */
-  aiModels: (draft?: { provider?: string; copilotCliPath?: string | null; claudeCliPath?: string | null }) => {
+   *  has selected but not saved yet (`cliPath` is that provider's binary override); omit them
+   *  to use the persisted config. */
+  aiModels: (draft?: { provider?: AiProviderName; cliPath?: string | null }) => {
     const q = new URLSearchParams()
-    if (draft?.provider) q.set('provider', draft.provider)
-    if (draft?.copilotCliPath) q.set('copilotCliPath', draft.copilotCliPath)
-    if (draft?.claudeCliPath) q.set('claudeCliPath', draft.claudeCliPath)
+    if (draft?.provider) {
+      q.set('provider', draft.provider)
+      if (draft.cliPath) q.set(AI_CLI_PATH_PARAM[draft.provider], draft.cliPath)
+    }
     const qs = q.toString()
     return get<AiModels>(`/api/ai/models${qs ? `?${qs}` : ''}`)
   },

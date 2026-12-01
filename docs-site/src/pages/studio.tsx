@@ -300,7 +300,7 @@ const docs: DocSection[] = [
         />
         <ModeGrid
           items={[
-            ["Your CLI, your login", "Studio spawns GitHub Copilot CLI or Claude Code from your machine per request instead of bundling an SDK, so there is no extra native dependency, no second set of credentials, and no AI add-on to buy from us."],
+            ["Your CLI, your login", "Studio spawns GitHub Copilot CLI, Claude Code or OpenAI Codex from your machine per request instead of bundling an SDK, so there is no extra native dependency, no second set of credentials, and no AI add-on to buy from us. The model picker lists what your CLI reports for your account."],
             ["It sees the workspace", "The prompt carries the current request, the collection's base URL, default auth and shared headers, the available auth profiles, the environment names, and the variable catalogue with scopes and secret flags."],
             ["It proposes, you apply", "The assistant never writes files. It returns a structured request that the UI applies as an unsaved edit; re-apply is one click."],
             ["It documents as it goes", "New or meaningfully changed requests come back with Markdown documentation, and it refines existing notes rather than overwriting them."],

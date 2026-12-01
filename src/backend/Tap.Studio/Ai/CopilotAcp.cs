@@ -4,10 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace Tap.Studio.Ai;
 
-/// <summary>The live model catalog reported by the Copilot CLI, plus the model it would
-/// pick on its own when no <c>--model</c> is passed.</summary>
-internal sealed record AcpModelCatalog(IReadOnlyList<AiModelOption> Models, string? DefaultModelId);
-
 /// <summary>
 /// Asks the Copilot CLI for its model catalog over ACP (Agent Client Protocol).
 /// <c>copilot --acp</c> speaks line-delimited JSON-RPC on stdio, and the reply to
@@ -15,7 +11,8 @@ internal sealed record AcpModelCatalog(IReadOnlyList<AiModelOption> Models, stri
 /// <c>/model</c> picker shows, already resolved against the signed-in account's entitlements.
 /// There is no <c>copilot models</c> subcommand and no documented HTTP endpoint we can reach
 /// without minting a Copilot token ourselves, so this is the only first-party way to enumerate
-/// them. Hardcoding the list goes stale every time GitHub rotates its model line-up.
+/// them. Hardcoding the list goes stale every time GitHub rotates its model line-up. The
+/// model the CLI would pick on its own (<c>currentModelId</c>) is flagged as the default.
 /// </summary>
 internal static class CopilotAcp
 {
@@ -26,7 +23,7 @@ internal static class CopilotAcp
     private const string InitializeRequest =
         """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false}}}}""";
 
-    public static async Task<AcpModelCatalog> ProbeAsync(
+    public static async Task<IReadOnlyList<AiModelOption>> ProbeAsync(
         string cliPath, string configHome, TimeSpan timeout, CancellationToken ct)
     {
         var cwd = Path.TrimEndingDirectorySeparator(Path.GetTempPath());
@@ -85,11 +82,7 @@ internal static class CopilotAcp
                 if (msg.Result?.Models?.AvailableModels is not { Count: > 0 } available)
                     throw new InvalidOperationException("Copilot ACP returned no models.");
 
-                var models = available
-                    .Where(m => !string.IsNullOrWhiteSpace(m.ModelId))
-                    .Select(m => new AiModelOption(m.ModelId!, string.IsNullOrWhiteSpace(m.Name) ? m.ModelId! : m.Name!))
-                    .ToArray();
-                return new AcpModelCatalog(models, msg.Result.Models.CurrentModelId);
+                return ParseModels(available, msg.Result.Models.CurrentModelId);
             }
 
             throw new InvalidOperationException("Copilot ACP closed the stream without answering session/new.");
@@ -102,6 +95,19 @@ internal static class CopilotAcp
         {
             try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { /* best effort */ }
         }
+    }
+
+    internal static IReadOnlyList<AiModelOption> ParseModels(IReadOnlyList<AcpModelInfo> available, string? currentModelId)
+    {
+        var models = available
+            .Where(m => !string.IsNullOrWhiteSpace(m.ModelId))
+            .Select(m => new AiModelOption(
+                m.ModelId!,
+                string.IsNullOrWhiteSpace(m.Name) ? m.ModelId! : m.Name!,
+                IsDefault: !string.IsNullOrEmpty(currentModelId) && string.Equals(m.ModelId, currentModelId, StringComparison.Ordinal)))
+            .ToArray();
+        if (models.Length == 0) throw new InvalidOperationException("Copilot ACP returned no selectable models.");
+        return models;
     }
 
     private static string NewSessionRequest(string cwd)

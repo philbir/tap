@@ -20,23 +20,37 @@ public sealed class AiProviderFactory
         _settings.Changed += Invalidate;
     }
 
-    public static IAiProvider FromConfig(string provider, string? model, string? copilotCliPath, string? claudeCliPath)
-        => provider switch
+    /// <summary>Every provider id the factory knows, in the order the settings UI lists them.</summary>
+    public static readonly IReadOnlyList<string> ProviderNames =
+        [CopilotCliProvider.ProviderName, ClaudeCodeProvider.ProviderName, CodexCliProvider.ProviderName];
+
+    /// <summary>Canonical provider id for a user-supplied name; unknown or empty names fall
+    /// back to Copilot, the historical default.</summary>
+    public static string NormalizeProviderName(string? provider)
+        => ProviderNames.FirstOrDefault(n => string.Equals(n, provider?.Trim(), StringComparison.OrdinalIgnoreCase))
+           ?? CopilotCliProvider.ProviderName;
+
+    /// <summary>Builds a provider for the given settings. <paramref name="settings"/> may be
+    /// <c>null</c> (nothing saved yet) — that is the Copilot provider on auto-detection.</summary>
+    public static IAiProvider FromConfig(StoredAiSettings? settings)
+        => NormalizeProviderName(settings?.Provider) switch
         {
-            ClaudeCodeProvider.ProviderName => new ClaudeCodeProvider(model, claudeCliPath),
-            _ => new CopilotCliProvider(model, copilotCliPath),
+            ClaudeCodeProvider.ProviderName => new ClaudeCodeProvider(settings?.Model, settings?.ClaudeCliPath),
+            CodexCliProvider.ProviderName => new CodexCliProvider(settings?.Model, settings?.CodexCliPath),
+            _ => new CopilotCliProvider(settings?.Model, settings?.CopilotCliPath),
         };
 
     public IAiProvider Get()
     {
         var stored = _settings.GetAiSettings();
-        var name = stored?.Provider ?? CopilotCliProvider.ProviderName;
-        var signature = string.Join('|', name, stored?.Model, stored?.CopilotCliPath, stored?.ClaudeCliPath);
+        var signature = string.Join('|',
+            NormalizeProviderName(stored?.Provider), stored?.Model,
+            stored?.CopilotCliPath, stored?.ClaudeCliPath, stored?.CodexCliPath);
         lock (_gate)
         {
             if (_cached is not null && _signature == signature) return _cached;
             _signature = signature;
-            _cached = FromConfig(name, stored?.Model, stored?.CopilotCliPath, stored?.ClaudeCliPath);
+            _cached = FromConfig(stored);
             return _cached;
         }
     }

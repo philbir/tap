@@ -30,9 +30,7 @@ public sealed class CopilotCliProvider : IAiProvider
         new AiModelOption("gemini-3.1-pro-preview", "Gemini 3.1 Pro"),
     };
 
-    private static readonly TimeSpan ModelsCacheTtl = TimeSpan.FromMinutes(10);
-    private static readonly SemaphoreSlim s_modelsGate = new(1, 1);
-    private static (string CliPath, DateTimeOffset FetchedAt, IReadOnlyList<AiModelOption> Models)? s_modelsCache;
+    private static readonly ModelCatalogCache s_models = new();
 
     private readonly LocatedCli _cli;
     private readonly bool _authFound;
@@ -134,41 +132,17 @@ public sealed class CopilotCliProvider : IAiProvider
     }
 
     /// <summary>Live catalog from the CLI itself, cached briefly because the ACP handshake
-    /// costs a process spawn (~3s). Any failure degrades to <see cref="FallbackModels"/>
-    /// rather than showing an empty dropdown.</summary>
-    public async Task<IReadOnlyList<AiModelOption>> ListModelsAsync(CancellationToken ct)
+    /// costs a process spawn (~3s). Any failure degrades to <see cref="FallbackModels"/>,
+    /// flagged as such, rather than showing an empty dropdown.</summary>
+    public Task<AiModelCatalog> ListModelsAsync(CancellationToken ct)
     {
-        if (!_cli.Found) return FallbackModels;
-        if (TryReadCache() is { } fresh) return fresh;
-
-        await s_modelsGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            if (TryReadCache() is { } cached) return cached;
-            var catalog = await CopilotAcp
-                .ProbeAsync(_cli.Command, IsolatedConfigDir(), TimeSpan.FromSeconds(30), ct)
-                .ConfigureAwait(false);
-            s_modelsCache = (_cli.Command, DateTimeOffset.UtcNow, catalog.Models);
-            return catalog.Models;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            return FallbackModels;
-        }
-        finally
-        {
-            s_modelsGate.Release();
-        }
+        if (!_cli.Found) return Task.FromResult(AiModelCatalog.Fallback(FallbackModels, SetupHint));
+        return s_models.GetAsync(
+            _cli.Command,
+            token => CopilotAcp.ProbeAsync(_cli.Command, IsolatedConfigDir(), TimeSpan.FromSeconds(30), token),
+            FallbackModels,
+            ct);
     }
-
-    private IReadOnlyList<AiModelOption>? TryReadCache()
-        => s_modelsCache is { } c && c.CliPath == _cli.Command && DateTimeOffset.UtcNow - c.FetchedAt < ModelsCacheTtl
-            ? c.Models
-            : null;
 
     public async Task<AiChatResult> ChatAsync(AiChatInput input, CancellationToken ct)
     {

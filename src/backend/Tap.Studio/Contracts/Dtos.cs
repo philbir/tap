@@ -1129,12 +1129,17 @@ public sealed record TestSetDetailDto(
 /// <summary>Current resolved AI provider status for the status pill / gating.</summary>
 public sealed record AiStatusDto(string Provider, bool Configured, string Model, string SetupHint);
 
-/// <summary>Persisted AI config as shown in Settings. <c>Persisted</c> is false when nothing
-/// has been saved yet (the provider is running on auto-detected defaults).</summary>
-public sealed record AiConfigDto(string? Provider, string? Model, string? CopilotCliPath, string? ClaudeCliPath, bool Persisted);
+/// <summary>Persisted AI config as shown in Settings — the <c>ai</c> block of
+/// <c>system.json</c>. <c>Persisted</c> is false when nothing has been saved yet (the provider
+/// is running on auto-detected defaults). <c>Path</c> is where that file lives, so the UI can
+/// say so instead of leaving the user to guess.</summary>
+public sealed record AiConfigDto(
+    string? Provider, string? Model, string? CopilotCliPath, string? ClaudeCliPath, string? CodexCliPath,
+    bool Persisted, string Path);
 
 /// <summary>Body for saving AI config.</summary>
-public sealed record SaveAiConfigDto(string Provider, string? Model, string? CopilotCliPath, string? ClaudeCliPath);
+public sealed record SaveAiConfigDto(
+    string Provider, string? Model, string? CopilotCliPath, string? ClaudeCliPath, string? CodexCliPath);
 
 /// <summary>Body for the CLI-detect probes — an optional path override to test.</summary>
 public sealed record AiCliDetectRequestDto(string? Path);
@@ -1147,11 +1152,16 @@ public sealed record AiTestResponseDto(
     bool Ok, string Provider, int ModelCount, IReadOnlyList<string> Sample,
     IReadOnlyDictionary<string, string?>? Diagnostics, string? Error);
 
-/// <summary>One model option for the model picker.</summary>
-public sealed record AiModelDto(string Id, string? Name);
+/// <summary>One model option for the model picker. <c>IsDefault</c> marks the model the CLI
+/// picks on its own when no model is configured.</summary>
+public sealed record AiModelDto(string Id, string? Name, string? Description, bool IsDefault);
 
-/// <summary>Models exposed by the active provider plus its default.</summary>
-public sealed record AiModelsResponseDto(string Provider, string Default, IReadOnlyList<AiModelDto> Models, string? Error);
+/// <summary>Models exposed by a provider. <c>Default</c> is the model the *saved settings*
+/// pin (empty when the CLI's own default applies). <c>Source</c> is <c>live</c> when the CLI
+/// itself supplied the list and <c>fallback</c> when the built-in list is standing in —
+/// <c>SourceDetail</c> then says why.</summary>
+public sealed record AiModelsResponseDto(
+    string Provider, string Default, IReadOnlyList<AiModelDto> Models, string Source, string? SourceDetail);
 
 /// <summary>One prior turn in the assistant conversation.</summary>
 public sealed record AiAssistMessageDto(string Role, string Content);

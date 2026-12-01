@@ -216,8 +216,8 @@ const highlights: { title: string; text: string; chips: string[] }[] = [
   },
   {
     title: "No second AI subscription",
-    text: "Studio's assistant spawns the coding CLI already installed and signed in on your machine — Claude Code or the GitHub Copilot CLI — so it runs under the subscription you are paying for anyway. There is no AI seat to buy from us, no second API key to manage, and no tokens billed through a middleman. Agents reach the workspace on the same terms, through MCP.",
-    chips: ["Claude Code", "GitHub Copilot CLI", "MCP", "Your login"],
+    text: "Studio's assistant spawns the coding CLI already installed and signed in on your machine — Claude Code, the GitHub Copilot CLI or OpenAI Codex — so it runs under the subscription you are paying for anyway. There is no AI seat to buy from us, no second API key to manage, and no tokens billed through a middleman. Agents reach the workspace on the same terms, through MCP.",
+    chips: ["Claude Code", "GitHub Copilot CLI", "Codex", "MCP", "Your login"],
   },
   {
     title: "Rides the free services you already have",

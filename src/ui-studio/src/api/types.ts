@@ -953,7 +953,7 @@ export interface SaveSystemSettings {
 
 // --- AI assistant types --------------------------------------------------------------
 
-export type AiProviderName = 'copilot' | 'claude-code'
+export type AiProviderName = 'copilot' | 'claude-code' | 'codex'
 
 export interface AiStatus {
   provider: AiProviderName
@@ -962,12 +962,16 @@ export interface AiStatus {
   setupHint: string
 }
 
+/** The `ai` block of `system.json`. `persisted` is false until the user saves once — the
+ *  provider then runs on auto-detected defaults. `path` is the file it lives in. */
 export interface AiConfig {
   provider: AiProviderName | null
   model: string | null
   copilotCliPath: string | null
   claudeCliPath: string | null
+  codexCliPath: string | null
   persisted: boolean
+  path: string
 }
 
 export interface SaveAiConfig {
@@ -975,6 +979,7 @@ export interface SaveAiConfig {
   model: string | null
   copilotCliPath: string | null
   claudeCliPath: string | null
+  codexCliPath: string | null
 }
 
 export interface AiCliDetect {
@@ -997,13 +1002,23 @@ export interface AiTestResult {
 export interface AiModelOption {
   id: string
   name: string | null
+  description: string | null
+  /** The model the CLI picks on its own when no model is configured. */
+  isDefault: boolean
 }
+
+/** `live` — the CLI itself reported the list; `fallback` — the built-in list is standing in
+ *  because the CLI could not be asked (missing, signed out, too old, timed out). */
+export type AiModelSource = 'live' | 'fallback'
 
 export interface AiModels {
   provider: AiProviderName
+  /** The model pinned in saved settings; empty when the CLI's own default applies. */
   default: string
   models: AiModelOption[]
-  error: string | null
+  source: AiModelSource
+  /** Why the list is a fallback, when it is. */
+  sourceDetail: string | null
 }
 
 export interface AiAssistMessage {

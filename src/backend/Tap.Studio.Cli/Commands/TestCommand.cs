@@ -65,7 +65,7 @@ public sealed class TestCommand : AsyncCommand<TestCommand.Settings>
         public bool Json { get; init; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken ct)
     {
         var console = ConsoleFactory.Create(settings.NoColor, toStdErr: settings.Json);
         var reporter = new ConsoleReporter(console, settings.Verbose);

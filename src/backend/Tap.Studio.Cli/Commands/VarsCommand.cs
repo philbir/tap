@@ -36,7 +36,7 @@ public sealed class VarsCommand : Command<VarsCommand.Settings>
         public bool ShowSecrets { get; init; }
     }
 
-    protected override int Execute(CommandContext context, Settings settings, CancellationToken ct)
+    public override int Execute(CommandContext context, Settings settings, CancellationToken ct)
     {
         var console = ConsoleFactory.Create(settings.NoColor);
 

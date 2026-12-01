@@ -36,7 +36,7 @@ public sealed class DescribeCommand : Command<DescribeCommand.Settings>
         public bool NoColor { get; init; }
     }
 
-    protected override int Execute(CommandContext context, Settings settings, CancellationToken ct)
+    public override int Execute(CommandContext context, Settings settings, CancellationToken ct)
     {
         var console = ConsoleFactory.Create(settings.NoColor, toStdErr: settings.Json);
 

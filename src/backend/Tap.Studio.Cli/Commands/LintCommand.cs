@@ -32,7 +32,7 @@ public sealed class LintCommand : Command<LintCommand.Settings>
         public bool Verbose { get; init; }
     }
 
-    protected override int Execute(CommandContext context, Settings settings, CancellationToken ct)
+    public override int Execute(CommandContext context, Settings settings, CancellationToken ct)
     {
         var console = ConsoleFactory.Create(settings.NoColor);
 

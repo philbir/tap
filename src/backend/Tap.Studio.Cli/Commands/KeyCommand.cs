@@ -33,7 +33,7 @@ public sealed class KeyStatusCommand : Command<KeyStatusCommand.Settings>
         public bool NoColor { get; init; }
     }
 
-    protected override int Execute(CommandContext context, Settings settings, CancellationToken ct)
+    public override int Execute(CommandContext context, Settings settings, CancellationToken ct)
     {
         var console = ConsoleFactory.Create(settings.NoColor);
         var source = MachineEncryptionKeySource.Default;
@@ -74,7 +74,7 @@ public sealed class KeyInitCommand : Command<KeyInitCommand.Settings>
         public bool NoColor { get; init; }
     }
 
-    protected override int Execute(CommandContext context, Settings settings, CancellationToken ct)
+    public override int Execute(CommandContext context, Settings settings, CancellationToken ct)
     {
         var console = ConsoleFactory.Create(settings.NoColor);
         var source = MachineEncryptionKeySource.Default;

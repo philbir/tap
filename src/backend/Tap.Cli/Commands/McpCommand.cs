@@ -36,7 +36,7 @@ public sealed class McpCommand : AsyncCommand<McpCommand.Settings>
         public int? UiPort { get; init; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken ct)
     {
         // The inspector publishes a handle when agent access is on: where it is, and this run's
         // token. Discovery beats making someone paste a credential, and the file's 0600

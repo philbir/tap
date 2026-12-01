@@ -32,7 +32,7 @@ public sealed class McpCommand : AsyncCommand<McpCommand.Settings>
         public bool UseCachedTokens { get; init; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken ct)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken ct)
     {
         // Fail before the protocol starts: a server that comes up and then errors every tool
         // call because there is no workspace helps nobody.

@@ -2,8 +2,8 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AspireVersion>13.6.5</AspireVersion>
-    <AspNetCoreVersion>10.0.15</AspNetCoreVersion>
+    <AspireVersion>17.0.0</AspireVersion>
+    <AspNetCoreVersion>11.0.0</AspNetCoreVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Aspire.AppHost.Sdk" Version="$(AspireVersion)" />
@@ -47,8 +47,8 @@
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
 
     <!-- Test dependencies — only consumed by src/backend/Tap.Tests. -->
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
 
     <!-- Demo.Api dependencies — only consumed by samples/Demo.Api. -->

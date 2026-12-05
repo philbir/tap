@@ -1733,11 +1733,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cm6-graphql@npm:^0.2.2":
-  version: 0.2.2
-  resolution: "cm6-graphql@npm:0.2.2"
+"cm6-graphql@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "cm6-graphql@npm:1.0.0"
   dependencies:
-    graphql-language-service: "npm:^5.7.0"
+    graphql-language-service: "npm:^6.0.0"
   peerDependencies:
     "@codemirror/autocomplete": ^6.0.0
     "@codemirror/language": ^6.0.0
@@ -1745,8 +1745,8 @@ __metadata:
     "@codemirror/state": ^6.0.0
     "@codemirror/view": ^6.0.0
     "@lezer/highlight": ^1.0.0
-    graphql: ^15.5.0 || ^16.0.0 || ^17.0.0
-  checksum: 10c0/687efdc11e50d1d361ea0ea38b0d1244e6d991fbbf017cd485821bebfaafce014706b2a6919012dcf414a6021ecff0a7dd09d64978747c36478a6cc42f6767e7
+    graphql: ^16.11.0 || ^17.0.0
+  checksum: 10c0/35e056a063b1d092d935aa93afaaf0f0cc044be367e69f4887620c25e9381f7121a699468722a45e68fff1f5e9370127a57d3cae2ff6af47842f5e034ca9e496
   languageName: node
   linkType: hard
 
@@ -1981,18 +1981,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"graphql-language-service@npm:^5.7.0":
-  version: 5.7.0
-  resolution: "graphql-language-service@npm:5.7.0"
+"graphql-language-service@npm:^6.0.0":
+  version: 6.0.1
+  resolution: "graphql-language-service@npm:6.0.1"
   dependencies:
     debounce-promise: "npm:^3.1.2"
-    nullthrows: "npm:^1.0.0"
-    vscode-languageserver-types: "npm:^3.17.1"
+    vscode-languageserver-types: "npm:^3.18.5"
   peerDependencies:
-    graphql: ^15.5.0 || ^16.0.0 || ^17.0.0
-  bin:
-    graphql: dist/temp-bin.js
-  checksum: 10c0/0a6d22be6ac75a028cc8455df29aeda2b41dbfc0500ef2f891258886d856433433bd6e5d87689e7d4d65a111c19b302b1af35ac5eb3b12efbb2c3ba0f858d547
+    graphql: ^16.11.0 || ^17.0.0
+  checksum: 10c0/cf78fcf4ac1c89f6d05667e60f16aa8fdda3a6cec55498f341315ecda91bac5439c1daa1892d0df288ffd7f838bf24bada6f71370df9fab504fcb79c836b02f1
   languageName: node
   linkType: hard
 
@@ -2961,13 +2958,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nullthrows@npm:^1.0.0":
-  version: 1.1.1
-  resolution: "nullthrows@npm:1.1.1"
-  checksum: 10c0/56f34bd7c3dcb3bd23481a277fa22918120459d3e9d95ca72976c72e9cac33a97483f0b95fc420e2eb546b9fe6db398273aba9a938650cdb8c98ee8f159dcb30
-  languageName: node
-  linkType: hard
-
 "object-assign@npm:^4.1.1":
   version: 4.1.1
   resolution: "object-assign@npm:4.1.1"
@@ -3765,7 +3755,7 @@ __metadata:
     "@uiw/codemirror-theme-vscode": "npm:^4.25.13"
     "@uiw/react-codemirror": "npm:^4.25.13"
     "@vitejs/plugin-react": "npm:^6.3.0"
-    cm6-graphql: "npm:^0.2.2"
+    cm6-graphql: "npm:^1.0.0"
     graphql: "npm:^17.1.0"
     monaco-editor: "npm:^0.58.0"
     postcss: "npm:^8.5.28"
@@ -4206,10 +4196,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vscode-languageserver-types@npm:^3.17.1":
-  version: 3.17.5
-  resolution: "vscode-languageserver-types@npm:3.17.5"
-  checksum: 10c0/1e1260de79a2cc8de3e46f2e0182cdc94a7eddab487db5a3bd4ee716f67728e685852707d72c059721ce500447be9a46764a04f0611e94e4321ffa088eef36f8
+"vscode-languageserver-types@npm:^3.18.5":
+  version: 3.18.6
+  resolution: "vscode-languageserver-types@npm:3.18.6"
+  checksum: 10c0/854854dc0bdeaedb640a18ec8d022058f5b70108c6a6a109c8295632c7bbd31d411f758c49141480d7bd8427e05ab25b0d194f00597d1fac55932d38ed605721
   languageName: node
   linkType: hard
 

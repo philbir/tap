@@ -36,8 +36,8 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(AspNetCoreVersion)" />
     <!-- Official MCP C# SDK — backs `tap-studio mcp` (stdio server over the agent surface).
          Microsoft.Extensions.Hosting is its host loop; the CLI only pulls it for that command. -->
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
-    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(AspNetCoreVersion)" />
     <!-- IHttpClientFactory for `tap mcp`, whose capture provider is an HTTP client of a
          running inspector's redacted /api/agent/* surface. -->
@@ -52,10 +52,10 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
 
     <!-- Demo.Api dependencies — only consumed by samples/Demo.Api. -->
-    <PackageVersion Include="HotChocolate.AspNetCore" Version="16.7.8" />
-    <PackageVersion Include="HotChocolate.Subscriptions.InMemory" Version="16.7.8" />
+    <PackageVersion Include="HotChocolate.AspNetCore" Version="16.8.0" />
+    <PackageVersion Include="HotChocolate.Subscriptions.InMemory" Version="16.8.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="$(AspNetCoreVersion)" />
-    <PackageVersion Include="OpenIddict.AspNetCore" Version="7.9.0" />
-    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.9.0" />
+    <PackageVersion Include="OpenIddict.AspNetCore" Version="7.10.1" />
+    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
   </ItemGroup>
 </Project>

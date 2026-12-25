@@ -28,12 +28,12 @@ jobs:
             runner: ubuntu-latest
           - rid: linux-arm64
             runner: ubuntu-24.04-arm
-          # Both macOS RIDs build on macos-14 (arm64 host) — .NET cross-publishes
-          # for osx-x64 from an arm host. macos-13 (Intel) is being retired by GitHub.
+          # Both macOS RIDs build on macos-15 (arm64 host) — .NET cross-publishes
+          # for osx-x64 from an arm host. GitHub retired macos-14 in late 2026 ("configuration not supported", job cancelled with zero steps).
           - rid: osx-x64
-            runner: macos-14
+            runner: macos-15
           - rid: osx-arm64
-            runner: macos-14
+            runner: macos-15
           # Windows is intentionally not built as a self-contained binary: the
           # publish step hung indefinitely on windows-latest. Windows users
           # install via `dotnet tool install -g Tap` (see install.ps1).

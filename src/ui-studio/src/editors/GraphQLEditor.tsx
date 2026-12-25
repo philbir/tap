@@ -93,7 +93,12 @@ export function GraphQLEditor({ requestPath, env, body, dirty, onChange }: Props
         const introspection = (parsed.data ?? (parsed.__schema ? parsed : null)) as IntrospectionQuery | null
         if (!introspection || !introspection.__schema)
           throw new Error('Response did not contain a `data.__schema` (introspection) payload')
-        built = buildClientSchema(introspection)
+        // assumeValid: the schema is the server's, not the user's, and cm6-graphql's linter
+        // replaces every query diagnostic with the schema's own validation errors when it
+        // has any. Servers do ship introspection types graphql-js doesn't know — HotChocolate
+        // 16.8 added `__SearchResult` / `__SchemaDefinition`, which fail the reserved-`__`
+        // rule and painted a valid query red end to end.
+        built = buildClientSchema(introspection, { assumeValid: true })
       }
       setSchema(built)
       setStatus('loaded')

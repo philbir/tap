@@ -369,7 +369,7 @@ dotnet build   Tap.slnx
 dotnet run --project samples/Sample.AppHost   # tunnels + inspector scenarios
 cd samples && aspire run                      # Tap Studio
 
-dotnet test src/backend/Tap.Tests/Tap.Tests.csproj -p:SkipStudioUiBuild=true
+dotnet test --project src/backend/Tap.Tests/Tap.Tests.csproj -p:SkipStudioUiBuild=true
 ```
 
 The SDK is pinned in `global.json` to .NET 10 and `TreatWarningsAsErrors` is on globally, so

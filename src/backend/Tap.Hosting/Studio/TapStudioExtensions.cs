@@ -248,6 +248,12 @@ public static class TapStudioExtensions
     {
         var annotation = new TapStudioAnnotation();
 
+        // Aspire 17 obsoletes the generic, metadata-typed AddProject<T> in favour of the
+        // path-based AddDotnetProject (Aspire.Hosting.Dotnet). The legacy call keeps its
+        // implementation, and this method's whole public shape is the TProject type argument,
+        // so moving off it is an API change for consumers, not a dependency bump — tracked
+        // separately. Until then the obsoletion is acknowledged here rather than repo-wide.
+#pragma warning disable CS0618
         var project = builder.AddProject<TStudio>(name)
             .WithHttpEndpoint(name: "http", env: "Studio__Port")
             .WithAnnotation(annotation)
@@ -255,6 +261,7 @@ public static class TapStudioExtensions
             .WithUrlForEndpoint("http", url => url.DisplayText = "Tap Studio")
             .WithIconName("PlugConnected")
             .ExcludeFromManifest();
+#pragma warning restore CS0618
 
         var handle = new TapStudioHandle(builder, project.Resource, annotation, project.GetEndpoint("http"));
 

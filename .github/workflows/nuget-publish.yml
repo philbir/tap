@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write      # OIDC token for nuget.org Trusted Publishing — no stored API key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,10 +74,22 @@ jobs:
       - name: List artifacts
         run: ls -la artifacts/
 
+      # Trusted Publishing: nuget.org exchanges this job's GitHub OIDC token for an API key
+      # that lives one hour, so there is no long-lived secret to leak or to expire on release
+      # day (which is how 0.7.9 failed). The policy on nuget.org names this repository and
+      # this workflow *file*; renaming nuget-publish.yml breaks publishing until the policy is
+      # updated. Kept directly before the push because the key is short-lived and single-use.
+      - name: NuGet login (OIDC)
+        id: nuget-login
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: philbir     # nuget.org profile name that owns the packages — not an email
+
       - name: Push to NuGet.org
         if: ${{ github.event.inputs.dry_run != 'true' }}
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push 'artifacts/*.nupkg' \
             --source https://api.nuget.org/v3/index.json \

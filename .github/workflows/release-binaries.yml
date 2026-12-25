@@ -28,12 +28,12 @@ jobs:
             runner: ubuntu-latest
           - rid: linux-arm64
             runner: ubuntu-24.04-arm
-          # Both macOS RIDs build on macos-14 (arm64 host) — .NET cross-publishes
-          # for osx-x64 from an arm host. macos-13 (Intel) is being retired by GitHub.
+          # Both macOS RIDs build on macos-15 (arm64 host) — .NET cross-publishes
+          # for osx-x64 from an arm host. GitHub retired macos-14 in late 2026 ("configuration not supported", job cancelled with zero steps).
           - rid: osx-x64
-            runner: macos-14
+            runner: macos-15
           - rid: osx-arm64
-            runner: macos-14
+            runner: macos-15
           # Windows is intentionally not built as a self-contained binary: the
           # publish step hung indefinitely on windows-latest. Windows users
           # install via `dotnet tool install -g Tap` (see install.ps1).
@@ -59,7 +59,7 @@ jobs:
       # Tap.Cli + Tap.Server bundle the Vite-built UI into wwwroot/ via the
       # BuildTapUi MSBuild target. The target shells out to `yarn build`, so
       # Node + Corepack must be on PATH at publish time.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -184,7 +184,7 @@ jobs:
 
       - name: Create GitHub Release
         if: ${{ github.event.inputs.dry_run != 'true' }}
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ steps.ver.outputs.version }}
           name: Tap Tunnels ${{ steps.ver.outputs.version }}

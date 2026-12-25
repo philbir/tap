@@ -10,7 +10,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 - Use Aspire exclusively to run and debug application resources. A user-started AppHost is usually already running: check `aspire ps --non-interactive`, reuse that existing AppHost, and only start a new one when none is running. Start an AppHost with `aspire start --non-interactive --apphost <apphost.csproj>`.
 - After changing a backend resource, rebuild and restart only that resource with `aspire resource <resource-name> rebuild --apphost <apphost.csproj> --non-interactive`. Use `aspire ps --non-interactive` / `aspire describe --non-interactive` to identify the existing AppHost and resource name first.
 - `samples/aspire.config.json` points at `Sample.AppHost`, so `aspire start --non-interactive` from inside `samples/` selects it automatically.
-- Tests live in `src/backend/Tap.Tests` (xunit v3): `dotnet test src/backend/Tap.Tests/Tap.Tests.csproj -p:SkipStudioUiBuild=true`. They cover the parser/emitter round-trips (requests, assertions, flows, test sets), the assertion evaluator, and the response-value extractor.
+- Tests live in `src/backend/Tap.Tests` (xunit v3): `dotnet test --project src/backend/Tap.Tests/Tap.Tests.csproj -p:SkipStudioUiBuild=true`. They cover the parser/emitter round-trips (requests, assertions, flows, test sets), the assertion evaluator, and the response-value extractor.
 - The `tap-studio` CLI lives in `src/backend/Tap.Studio.Cli` (a `dotnet tool`). Run it from source with `dotnet run --project src/backend/Tap.Studio.Cli -- test <name> --workspace samples/sample-workspace`.
 - **Studio layering:** `Tap.Workspace` (pure) → `Tap.Execution` (engine: HTTP, auth, run) → `Tap.Studio` (web + UI) and `Tap.Studio.Cli` (CI). The engine must never reference `Tap.Studio`; host-specific behaviour goes behind `IWorkspaceHost` / `IAuthTokenSource`. `Tap.Execution/Contracts/` is a public API shared by both front ends.
 - `cloudflared` must be on PATH at AppHost start time (`brew install cloudflared` / `winget install Cloudflare.cloudflared`). The lifecycle hook shells out and fails fast if it's missing.
@@ -57,4 +57,4 @@ Both `Tap.Server` and `Tap.Hosting/Cloudflared/CloudflareApi.cs` use `JsonSerial
 
 ### Central package management
 
-`Directory.Packages.props` enables `ManagePackageVersionsCentrally`. Bump versions there, never in individual csproj files. `$(AspireVersion)` and `$(AspNetCoreVersion)` are the two version variables.
+`Directory.Packages.props` enables `ManagePackageVersionsCentrally`. Bump versions there, never in individual csproj files. `$(AspireVersion)`, `$(AspNetCoreVersion)` and `$(ExtensionsVersion)` (`Microsoft.Extensions.*`, which runs ahead of the shared framework) are the version variables.

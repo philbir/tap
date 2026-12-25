@@ -10,6 +10,13 @@
 // Override the workspace path with:
 //   STUDIO_WORKSPACE=/path/to/your/repo aspire run
 
+// Aspire 17 obsoletes AddProject<T> (and the Aspire.AppHost.Sdk that generates Projects.*)
+// in favour of the path-based AddDotnetProject. AddTap<T> / AddTapStudio<T> still take the
+// generated metadata type, so this AppHost stays on the legacy model as a whole until the
+// hosting library moves; mixing the two resource models in one sample would only blur what
+// a consumer should copy.
+#pragma warning disable CS0618
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 // Resolve the workspace root. Default: the bundled sample-workspace under samples/.

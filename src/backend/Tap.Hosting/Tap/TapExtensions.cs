@@ -137,10 +137,17 @@ public static class TapExtensions
             Mode = mode,
         };
 
+        // Aspire 17 obsoletes the generic, metadata-typed AddProject<T> in favour of the
+        // path-based AddDotnetProject (Aspire.Hosting.Dotnet). The legacy call keeps its
+        // implementation, and this method's whole public shape is the TProject type argument,
+        // so moving off it is an API change for consumers, not a dependency bump — tracked
+        // separately. Until then the obsoletion is acknowledged here rather than repo-wide.
+#pragma warning disable CS0618
         var project = builder.AddProject<TTapServer>(name)
             .WithHttpEndpoint(port: proxyPort, name: "proxy", isProxied: false)
             .WithHttpEndpoint(port: uiPort, name: "ui", isProxied: false)
             .WithAnnotation(annotation);
+#pragma warning restore CS0618
 
         var handle = TapHandle.ForProject(builder, project, annotation);
         ConfigureCommonTapEnv(handle, builder.Configuration, annotation, mode);

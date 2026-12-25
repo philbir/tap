@@ -31,7 +31,7 @@ jobs:
           # macOS: arm64 only. macos-13 (Intel) runners are deprecated/scarce
           # and Rosetta runs the arm64 binary fine on Intel Macs. Add a native
           # x86_64 row if/when we ship a non-Rosetta build.
-          - { runner: macos-14,        target: aarch64-apple-darwin        }
+          - { runner: macos-15,        target: aarch64-apple-darwin        }
           # Linux: deb only — AppImage bundling via linuxdeploy is fragile in
           # CI and not our primary distribution channel.
           - { runner: ubuntu-22.04,    target: x86_64-unknown-linux-gnu    }
@@ -49,7 +49,7 @@ jobs:
       - name: Verify published brand assets
         run: bash scripts/verify-brand-assets.sh
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -102,7 +102,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-14,        target: aarch64-apple-darwin,        bundles: "app,dmg"  }
+          - { runner: macos-15,        target: aarch64-apple-darwin,        bundles: "app,dmg"  }
           - { runner: ubuntu-22.04,    target: x86_64-unknown-linux-gnu,    bundles: "deb"      }
           - { runner: windows-latest,  target: x86_64-pc-windows-msvc,      bundles: "msi,nsis" }
 
@@ -116,7 +116,7 @@ jobs:
       - name: Verify published brand assets
         run: bash scripts/verify-brand-assets.sh
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 

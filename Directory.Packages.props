@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AspireVersion>17.0.1</AspireVersion>
+    <AspireVersion>17.0.2</AspireVersion>
     <AspNetCoreVersion>10.0.16</AspNetCoreVersion>
     <!-- Microsoft.Extensions.* moves ahead of the shared framework: Aspire 17 and
          ModelContextProtocol 2.5 both require >= 11.0.1, and those packages still target
@@ -30,7 +30,7 @@
          0.57 made Command.Execute/AsyncCommand.ExecuteAsync public, so every override in
          Tap.Cli and Tap.Studio.Cli is `public override` (protected is CS0507). -->
     <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
-    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <PackageVersion Include="Markdig" Version="1.8.0" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- RFC 9535 JSONPath over System.Text.Json nodes — backs the `jsonpath:` assertion
          extractor. Chosen over the alternatives because it binds to JsonNode directly and
@@ -62,8 +62,8 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
 
     <!-- Demo.Api dependencies — only consumed by samples/Demo.Api. -->
-    <PackageVersion Include="HotChocolate.AspNetCore" Version="16.8.2" />
-    <PackageVersion Include="HotChocolate.Subscriptions.InMemory" Version="16.8.2" />
+    <PackageVersion Include="HotChocolate.AspNetCore" Version="16.8.3" />
+    <PackageVersion Include="HotChocolate.Subscriptions.InMemory" Version="16.8.3" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="$(AspNetCoreVersion)" />
     <PackageVersion Include="OpenIddict.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
